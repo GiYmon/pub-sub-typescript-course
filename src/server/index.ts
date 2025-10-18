@@ -1,6 +1,12 @@
 import amqp from "amqplib";
 import { publishJSON } from "../internal/pubsub/publish.js";
-import { ExchangePerilDirect, PauseKey } from "../internal/routing/routing.js";
+import { declareAndBind, SimpleQueueType } from "../internal/pubsub/consume.js";
+import {
+  ExchangePerilDirect,
+  ExchangePerilTopic,
+  PauseKey,
+  GameLogSlug,
+} from "../internal/routing/routing.js";
 import { printServerHelp, getInput } from "../internal/gamelogic/gamelogic.js";
 
 async function main() {
@@ -22,6 +28,13 @@ async function main() {
   );
 
   const publishCh = await conn.createConfirmChannel();
+  const [channel, queue] = await declareAndBind(
+    conn,
+    ExchangePerilTopic,
+    GameLogSlug,
+    `${GameLogSlug}.*`,
+    SimpleQueueType.Durable
+  );
 
   printServerHelp();
 
