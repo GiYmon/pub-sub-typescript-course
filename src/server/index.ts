@@ -1,6 +1,9 @@
 import amqp from "amqplib";
 import { publishJSON } from "../internal/pubsub/publish.js";
-import { declareAndBind, SimpleQueueType } from "../internal/pubsub/consume.js";
+import {
+  subscribeMsgPack,
+  SimpleQueueType,
+} from "../internal/pubsub/consume.js";
 import {
   ExchangePerilDirect,
   ExchangePerilTopic,
@@ -8,6 +11,7 @@ import {
   GameLogSlug,
 } from "../internal/routing/routing.js";
 import { printServerHelp, getInput } from "../internal/gamelogic/gamelogic.js";
+import { handlerLog } from "./handlers.js";
 
 async function main() {
   const rabbitConnString = "amqp://guest:guest@localhost:5672/";
@@ -28,12 +32,14 @@ async function main() {
   );
 
   const publishCh = await conn.createConfirmChannel();
-  const [channel, queue] = await declareAndBind(
+
+  subscribeMsgPack(
     conn,
     ExchangePerilTopic,
     GameLogSlug,
     `${GameLogSlug}.*`,
-    SimpleQueueType.Durable
+    SimpleQueueType.Durable,
+    handlerLog()
   );
 
   printServerHelp();

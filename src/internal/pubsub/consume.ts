@@ -1,5 +1,6 @@
 import amqp from "amqplib";
 import type { Channel } from "amqplib";
+import { decode } from "@msgpack/msgpack";
 
 export enum SimpleQueueType {
   Durable,
@@ -32,20 +33,21 @@ export async function declareAndBind(
   return [ch, queue];
 }
 
-export async function subscribeJSON<T>(
+export async function subscribe<T>(
   conn: amqp.ChannelModel,
   exchange: string,
   queueName: string,
-  key: string,
-  queueType: SimpleQueueType,
-  handler: (data: T) => AckType | Promise<AckType>
+  routingKey: string,
+  simpleQueueType: SimpleQueueType,
+  handler: (data: T) => Promise<AckType> | AckType,
+  unmarshaller: (data: Buffer) => T
 ): Promise<void> {
   const [ch, queue] = await declareAndBind(
     conn,
     exchange,
     queueName,
-    key,
-    queueType
+    routingKey,
+    simpleQueueType
   );
 
   await ch.consume(
@@ -55,7 +57,7 @@ export async function subscribeJSON<T>(
 
       let data: T;
       try {
-        data = JSON.parse(msg.content.toString());
+        data = unmarshaller(msg.content);
       } catch (err) {
         console.error("Could not unmarshal message:", err);
         return;
@@ -84,5 +86,43 @@ export async function subscribeJSON<T>(
         return;
       }
     }
+  );
+}
+
+export async function subscribeJSON<T>(
+  conn: amqp.ChannelModel,
+  exchange: string,
+  queueName: string,
+  key: string,
+  queueType: SimpleQueueType,
+  handler: (data: T) => AckType | Promise<AckType>
+): Promise<void> {
+  return subscribe<T>(
+    conn,
+    exchange,
+    queueName,
+    key,
+    queueType,
+    handler,
+    (data: Buffer) => JSON.parse(data.toString())
+  );
+}
+
+export async function subscribeMsgPack<T>(
+  conn: amqp.ChannelModel,
+  exchange: string,
+  queueName: string,
+  key: string,
+  queueType: SimpleQueueType,
+  handler: (data: T) => AckType | Promise<AckType>
+): Promise<void> {
+  return subscribe<T>(
+    conn,
+    exchange,
+    queueName,
+    key,
+    queueType,
+    handler,
+    (data: Buffer) => decode(data) as T
   );
 }
