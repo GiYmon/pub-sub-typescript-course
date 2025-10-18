@@ -20,8 +20,9 @@ import {
   PauseKey,
   ArmyMovesPrefix,
   ExchangePerilTopic,
+  WarRecognitionsPrefix,
 } from "../internal/routing/routing.js";
-import { handlerPause, handlerMove } from "./handlers.js";
+import { handlerPause, handlerMove, handlerWar } from "./handlers.js";
 
 async function main() {
   const rabbitConnString = "amqp://guest:guest@localhost:5672/";
@@ -51,7 +52,7 @@ async function main() {
     `${ArmyMovesPrefix}.${username}`,
     `${ArmyMovesPrefix}.*`,
     SimpleQueueType.Transient,
-    handlerMove(gs)
+    handlerMove(gs, publishCh)
   );
 
   await subscribeJSON(
@@ -61,6 +62,15 @@ async function main() {
     PauseKey,
     SimpleQueueType.Transient,
     handlerPause(gs)
+  );
+
+  await subscribeJSON(
+    conn,
+    ExchangePerilTopic,
+    WarRecognitionsPrefix,
+    `${WarRecognitionsPrefix}.*`,
+    SimpleQueueType.Durable,
+    handlerWar(gs)
   );
 
   while (true) {
