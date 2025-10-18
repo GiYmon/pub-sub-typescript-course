@@ -16,6 +16,7 @@ import {
   WarRecognitionsPrefix,
   ExchangePerilTopic,
 } from "../internal/routing/routing.js";
+import { publishGameLog } from "./index.js";
 
 export function handlerPause(gs: GameState): (ps: PlayingState) => AckType {
   return (ps: PlayingState) => {
@@ -64,7 +65,8 @@ export function handlerMove(
 }
 
 export function handlerWar(
-  gs: GameState
+  gs: GameState,
+  ch: ConfirmChannel
 ): (war: RecognitionOfWar) => Promise<AckType> {
   return async (war: RecognitionOfWar): Promise<AckType> => {
     try {
@@ -76,8 +78,40 @@ export function handlerWar(
         case WarOutcome.NoUnits:
           return AckType.NackDiscard;
         case WarOutcome.YouWon:
+          try {
+            publishGameLog(
+              ch,
+              gs.getUsername(),
+              `${outcome.winner} won the war against ${outcome.loser}.`
+            );
+          } catch (err) {
+            console.error("Error publishing game log:", err);
+            return AckType.NackRequeue;
+          }
+          return AckType.Ack;
         case WarOutcome.OpponentWon:
+          try {
+            publishGameLog(
+              ch,
+              gs.getUsername(),
+              `${outcome.winner} won the war against ${outcome.loser}.`
+            );
+          } catch (err) {
+            console.error("Error publishing game log:", err);
+            return AckType.NackRequeue;
+          }
+          return AckType.Ack;
         case WarOutcome.Draw:
+          try {
+            publishGameLog(
+              ch,
+              gs.getUsername(),
+              `A war between ${outcome.attacker} and ${outcome.defender} resulted in a draw.`
+            );
+          } catch (err) {
+            console.error("Error publishing game log:", err);
+            return AckType.NackRequeue;
+          }
           return AckType.Ack;
         default:
           const unreachable: never = outcome;

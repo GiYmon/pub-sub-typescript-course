@@ -1,4 +1,4 @@
-import amqp from "amqplib";
+import amqp, { type ConfirmChannel } from "amqplib";
 import {
   clientWelcome,
   getInput,
@@ -6,21 +6,19 @@ import {
   printClientHelp,
   printQuit,
 } from "../internal/gamelogic/gamelogic.js";
+import { type GameLog } from "../internal/gamelogic/logs.js";
 import { GameState } from "../internal/gamelogic/gamestate.js";
 import { commandSpawn } from "../internal/gamelogic/spawn.js";
 import { commandMove } from "../internal/gamelogic/move.js";
-import {
-  declareAndBind,
-  SimpleQueueType,
-  subscribeJSON,
-} from "../internal/pubsub/consume.js";
-import { publishJSON } from "../internal/pubsub/publish.js";
+import { SimpleQueueType, subscribeJSON } from "../internal/pubsub/consume.js";
+import { publishJSON, publishMsgPack } from "../internal/pubsub/publish.js";
 import {
   ExchangePerilDirect,
   PauseKey,
   ArmyMovesPrefix,
   ExchangePerilTopic,
   WarRecognitionsPrefix,
+  GameLogSlug,
 } from "../internal/routing/routing.js";
 import { handlerPause, handlerMove, handlerWar } from "./handlers.js";
 
@@ -70,7 +68,7 @@ async function main() {
     WarRecognitionsPrefix,
     `${WarRecognitionsPrefix}.*`,
     SimpleQueueType.Durable,
-    handlerWar(gs)
+    handlerWar(gs, publishCh)
   );
 
   while (true) {
@@ -111,6 +109,25 @@ async function main() {
       continue;
     }
   }
+}
+
+export function publishGameLog(
+  ch: amqp.ConfirmChannel,
+  username: string,
+  message: string
+): Promise<void> {
+  const log: GameLog = {
+    currentTime: new Date(),
+    message,
+    username,
+  };
+
+  return publishMsgPack(
+    ch,
+    ExchangePerilTopic,
+    `${GameLogSlug}.${username}`,
+    log
+  );
 }
 
 main().catch((err) => {
