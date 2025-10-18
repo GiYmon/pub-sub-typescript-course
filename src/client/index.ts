@@ -9,8 +9,13 @@ import {
 import { GameState } from "../internal/gamelogic/gamestate.js";
 import { commandSpawn } from "../internal/gamelogic/spawn.js";
 import { commandMove } from "../internal/gamelogic/move.js";
-import { declareAndBind, SimpleQueueType } from "../internal/pubsub/consume.js";
+import {
+  declareAndBind,
+  SimpleQueueType,
+  subscribeJSON,
+} from "../internal/pubsub/consume.js";
 import { ExchangePerilDirect, PauseKey } from "../internal/routing/routing.js";
+import { handlerPause } from "./handlers.js";
 
 async function main() {
   const rabbitConnString = "amqp://guest:guest@localhost:5672/";
@@ -31,15 +36,17 @@ async function main() {
   );
 
   const username = await clientWelcome();
-  const [channel, queue] = await declareAndBind(
+
+  const gs = new GameState(username);
+
+  await subscribeJSON(
     conn,
     ExchangePerilDirect,
     `${PauseKey}.${username}`,
     PauseKey,
-    SimpleQueueType.Transient
+    SimpleQueueType.Transient,
+    handlerPause(gs)
   );
-
-  const gs = new GameState(username);
 
   while (true) {
     const words = await getInput();
