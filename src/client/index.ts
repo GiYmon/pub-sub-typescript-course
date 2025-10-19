@@ -5,6 +5,7 @@ import {
   commandStatus,
   printClientHelp,
   printQuit,
+  getMaliciousLog,
 } from "../internal/gamelogic/gamelogic.js";
 import { type GameLog } from "../internal/gamelogic/logs.js";
 import { GameState } from "../internal/gamelogic/gamestate.js";
@@ -103,6 +104,7 @@ async function main() {
       printQuit();
       process.exit(0);
     } else if (command === "spam") {
+      handleSpam(publishCh, username, words);
       console.log("Spamming not allowed yet!");
     } else {
       console.log("Unknown command");
@@ -128,6 +130,34 @@ export function publishGameLog(
     `${GameLogSlug}.${username}`,
     log
   );
+}
+
+export function handleSpam(
+  ch: amqp.ConfirmChannel,
+  username: string,
+  words: string[]
+) {
+  if (words.length < 2) {
+    throw new Error("usage: spam <n>");
+  }
+  const raw = words[1];
+  if (!raw) {
+    throw new Error("usage: spam <n>");
+  }
+  const n = parseInt(raw ?? "", 10);
+  if (isNaN(n)) {
+    throw new Error(`error: ${words[1]} is not a valid number`);
+  }
+  for (let i = 0; i < n; i++) {
+    try {
+      publishGameLog(ch, username, getMaliciousLog());
+    } catch (err) {
+      throw new Error(
+        `Failed to publish spam message: ${(err as Error).message}`
+      );
+    }
+  }
+  console.log(`Published ${n} malicious logs`);
 }
 
 main().catch((err) => {
